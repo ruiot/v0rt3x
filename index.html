@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>V0rt3x</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@100;300;400;700;900&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: #000;
+  overflow: hidden;
+  font-family: 'Noto Sans JP', 'Courier New', monospace;
+  touch-action: none;
+  user-select: none;
+  width: 100vw;
+  height: 100vh;
+}
+
+/* ── Title screen ── */
+#screen-title {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+  cursor: pointer;
+  transition: opacity 0.4s;
+}
+
+#title-logo {
+  font-size: clamp(32px, 8vw, 64px);
+  font-weight: 900;
+  letter-spacing: 0em;
+  color: rgba(255,255,255,0.9);
+}
+
+/* ── Canvases ── */
+#canvas-2d, #canvas-gl {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100vw; height: 100vh;
+  display: block;
+  touch-action: none;
+}
+
+/* ── Preview UI ── */
+#ui-preview {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+#btn-flip {
+  position: absolute;
+  top: 20px; right: 20px;
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.15);
+  border: none;
+  cursor: pointer;
+  pointer-events: all;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#btn-flip svg { width: 22px; height: 22px; fill: rgba(255,255,255,0.85); }
+
+#btn-capture {
+  position: absolute;
+  bottom: 80px;
+  left: 50%; transform: translateX(-50%);
+  width: 72px; height: 72px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.75);
+  border: 3px solid rgba(255,255,255,0.4);
+  cursor: pointer;
+  pointer-events: all;
+  transition: opacity 0.2s;
+}
+#btn-capture:active { background: rgba(255,255,255,0.95); }
+#btn-capture.hidden-btn { opacity: 0; pointer-events: none; }
+
+/* ── Mode overlay ── */
+#mode-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  padding: 18px 20px 32px;
+  background: linear-gradient(rgba(0,0,0,0.65) 0%, transparent 100%);
+  z-index: 15;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+#mode-overlay.visible { opacity: 1; }
+
+#mode-label {
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  color: rgba(255,255,255,0.9);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+#mode-desc {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: rgba(255,255,255,0.45);
+}
+
+/* ── Mode dots ── */
+#mode-dots {
+  position: fixed;
+  bottom: 56px;
+  left: 50%; transform: translateX(-50%);
+  display: flex;
+  gap: 7px;
+  z-index: 15;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+#mode-dots.visible { opacity: 1; }
+
+.mdot {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.22);
+  transition: background 0.3s;
+}
+.mdot.active { background: rgba(255,255,255,0.85); }
+
+/* ── Flash ── */
+#flash {
+  position: fixed;
+  inset: 0;
+  background: #fff;
+  z-index: 50;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.05s;
+}
+#flash.on { opacity: 1; }
+
+/* ── Retake bar — slides up from bottom, same aesthetic as editor strip ── */
+#retake-bar {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  padding-bottom: env(safe-area-inset-bottom, 10px);
+  background: rgba(0,0,0,0.88);
+  border-top: 1px solid rgba(255,255,255,0.07);
+  border-radius: 14px 14px 0 0;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: calc(42px + env(safe-area-inset-bottom, 10px));
+  font-family: 'Noto Sans JP', monospace;
+  font-size: 9px;
+  letter-spacing: 0.3em;
+  color: rgba(255,255,255,0.5);
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  border-left: none; border-right: none; border-bottom: none;
+  transform: translateY(100%);
+  transition: transform 0.35s cubic-bezier(0.4,0,0.2,1);
+}
+#retake-bar.visible { transform: translateY(0); }
+#retake-bar:active { background: rgba(20,20,20,0.95); }
+
+/* ── Editor panel ── */
+#editor {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  z-index: 30;
+  background: rgba(0,0,0,0.18);
+  border-top: 1px solid rgba(255,255,255,0.06);
+  border-radius: 14px 14px 0 0;
+  padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 10px));
+  transition: transform 0.35s cubic-bezier(0.4,0,0.2,1), background 0.25s;
+  display: none;
+}
+#editor:focus-within {
+  background: rgba(0,0,0,0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+#editor.collapsed { transform: translateY(calc(100% - 42px)); }
+
+#editor-toggle {
+  width: 100%;
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.45);
+  font-family: 'Noto Sans JP', monospace;
+  font-size: 9px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 2px 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  touch-action: manipulation;
+}
+#editor-toggle:active { color: rgba(255,255,255,0.9); }
+
+.toggle-arrow {
+  display: inline-block;
+  transition: transform 0.3s;
+  font-size: 7px;
+  opacity: 0.5;
+}
+#editor.collapsed .toggle-arrow { transform: rotate(180deg); }
+
+.text-input {
+  width: 100%;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 3px;
+  color: rgba(255,255,255,0.9);
+  font-family: 'Noto Sans JP', monospace;
+  font-size: 14px;
+  padding: 7px 10px;
+  outline: none;
+  letter-spacing: 0.04em;
+  transition: border-color 0.2s;
+}
+.text-input:focus { border-color: rgba(255,255,255,0.28); }
+.text-input::placeholder {
+  color: rgba(255,255,255,0.18);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+}
+</style>
+</head>
+<body>
+
+<div id="screen-title">
+  <div id="title-logo">V0RT3X</div>
+</div>
+
+<canvas id="canvas-2d"></canvas>
+<canvas id="canvas-gl"></canvas>
+
+<div id="ui-preview">
+  <button id="btn-flip" title="Flip camera">
+    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+      <path d="M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"/>
+    </svg>
+  </button>
+  <button id="btn-capture" class="hidden-btn"></button>
+</div>
+
+<div id="mode-overlay">
+  <div id="mode-label"></div>
+  <div id="mode-desc"></div>
+</div>
+<div id="mode-dots"></div>
+
+<div id="flash"></div>
+
+<button id="retake-bar">
+  <span style="opacity:0.4;font-size:11px;">↺</span>
+  <span>RETAKE</span>
+</button>
+
+<div id="editor">
+  <button id="editor-toggle">
+    <span class="toggle-arrow">▲</span>
+    <span>TEXT</span>
+    <span class="toggle-arrow">▲</span>
+  </button>
+  <input class="text-input" id="title-input" type="text" maxlength="120"
+         placeholder="ENTER TITLE" autocomplete="off" autocorrect="off" spellcheck="false">
+</div>
+
+<script>
+'use strict';
+
+// ─── CONFIG ──────────────────────────────────────────────────────────────────
+const CONFIG = {
+  paletteColors:        8,
+  paletteRefreshFrames: 60,
+  kmeansSamples:        2000,
+  kmeansIterations:     16,
+  captureSize:          1024,
+  previewSize:          512,
+  vortexMaxStrength:    7 * Math.PI,
+  vortexDragToMax:      300,
+  vortexDecayFast:      0.92,
+  vortexDecaySlow:      0.99,
+  vortexSigmaMin:       0.06,
+  vortexSigmaMax:       0.18,
+  maxVortices:          8,
+  directionLockPx:      20,
+  retakeDelay:          3000,
+  defaultModeIndex:     2,
+  modeLabelMs:          2000,
+  hueRotateAngle:       120,
+  hueRotateSatBoost:    2.2,
+};
+
+// ─── TITLE STATE ─────────────────────────────────────────────────────────────
+// IMPACT: Noto Sans JP for CJK + Latin; auto-fit at ~168px CSS default
+const IMPACT = {
+  font:       "'Noto Sans JP', 'Courier New', monospace",
+  weight:     900,
+  alpha:      0.92,
+  tracking:   -0.02,
+  lineHeight: 1.2,   // generous enough for CJK full-width glyphs
+  upper:      true,
+  defaultPx:  168,
+};
+
+let titleState = { text: '' };
+let editorOpen = true;
+let fontsReady = false;
+document.fonts.ready.then(() => { fontsReady = true; });
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+const STATE = { TITLE:'TITLE', PREVIEW:'PREVIEW', INTERACT:'INTERACT', RETAKE:'RETAKE' };
+let appState = STATE.TITLE;
+
+// ─── DOM ─────────────────────────────────────────────────────────────────────
+const elTitle     = document.getElementById('screen-title');
+const canvas2d    = document.getElementById('canvas-2d');
+const canvasGL    = document.getElementById('canvas-gl');
+const uiPreview   = document.getElementById('ui-preview');
+const btnFlip     = document.getElementById('btn-flip');
+const btnCapture  = document.getElementById('btn-capture');
+const retakeBar   = document.getElementById('retake-bar');
+const elFlash     = document.getElementById('flash');
+const elModeOver  = document.getElementById('mode-overlay');
+const elModeLabel = document.getElementById('mode-label');
+const elModeDesc  = document.getElementById('mode-desc');
+const elModeDots  = document.getElementById('mode-dots');
+const elEditor    = document.getElementById('editor');
+
+// ─── EDITOR CONTROLS ─────────────────────────────────────────────────────────
+document.getElementById('editor-toggle').addEventListener('click', () => {
+  editorOpen = !editorOpen;
+  elEditor.classList.toggle('collapsed', !editorOpen);
+  btnCapture.classList.toggle('hidden-btn', editorOpen);
+  if (appState === STATE.PREVIEW) {
+    elModeDots.classList.toggle('visible', !editorOpen);
+  }
+  // focus input when expanding so keyboard appears immediately (iOS 15+ honors focus in gesture handler)
+  if (editorOpen) document.getElementById('title-input').focus();
+});
+
+document.getElementById('title-input').addEventListener('input', e => {
+  titleState.text = e.target.value;
+});
+
+// ─── COLOR UTILITIES ─────────────────────────────────────────────────────────
+function rgbToLab([r, g, b]) {
+  let R = r/255, G = g/255, B = b/255;
+  R = R > 0.04045 ? Math.pow((R+0.055)/1.055, 2.4) : R/12.92;
+  G = G > 0.04045 ? Math.pow((G+0.055)/1.055, 2.4) : G/12.92;
+  B = B > 0.04045 ? Math.pow((B+0.055)/1.055, 2.4) : B/12.92;
+  let X = (R*0.4124 + G*0.3576 + B*0.1805) / 0.95047;
+  let Y =  R*0.2126 + G*0.7152 + B*0.0722;
+  let Z = (R*0.0193 + G*0.1192 + B*0.9505) / 1.08883;
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787*t + 16/116;
+  return [116*f(Y)-16, 500*(f(X)-f(Y)), 200*(f(Y)-f(Z))];
+}
+
+function labToRgb([L, a, b]) {
+  const f = t => t > 0.20690 ? t*t*t : (t - 16/116) / 7.787;
+  let X = 0.95047 * f((L+16)/116 + a/500);
+  let Y =           f((L+16)/116);
+  let Z = 1.08883 * f((L+16)/116 - b/200);
+  let R =  X*3.2406 + Y*-1.5372 + Z*-0.4986;
+  let G = -X*0.9689 + Y*1.8758  + Z*0.0415;
+  let B =  X*0.0557 + Y*-0.2040 + Z*1.0570;
+  const g = v => Math.max(0,v) > 0.0031308
+    ? 1.055*Math.pow(Math.max(0,v), 1/2.4) - 0.055
+    : 12.92*Math.max(0,v);
+  return [R,G,B].map(v => Math.round(Math.max(0, Math.min(255, g(v)*255))));
+}
+
+function rgbToHsl(r, g, b) {
+  r/=255; g/=255; b/=255;
+  const mx=Math.max(r,g,b), mn=Math.min(r,g,b);
+  let h, s, l=(mx+mn)/2;
+  if (mx===mn) { h=s=0; } else {
+    const d=mx-mn;
+    s = l>0.5 ? d/(2-mx-mn) : d/(mx+mn);
+    switch(mx){
+      case r: h=((g-b)/d+(g<b?6:0))/6; break;
+      case g: h=((b-r)/d+2)/6; break;
+      default: h=((r-g)/d+4)/6;
+    }
+  }
+  return [h*360, s, l];
+}
+
+function hslToRgb(h, s, l) {
+  h/=360;
+  const q=l<0.5?l*(1+s):l+s-l*s, p=2*l-q;
+  const hue2 = t => {
+    if(t<0)t+=1; if(t>1)t-=1;
+    if(t<1/6) return p+(q-p)*6*t;
+    if(t<1/2) return q;
+    if(t<2/3) return p+(q-p)*(2/3-t)*6;
+    return p;
+  };
+  if(s===0) return [l,l,l].map(v=>Math.round(v*255));
+  return [hue2(h+1/3),hue2(h),hue2(h-1/3)].map(v=>Math.round(v*255));
+}
+
+function dist2(a, b) {
+  let s=0; for(let i=0;i<a.length;i++) s+=(a[i]-b[i])**2; return s;
+}
+
+function kMeans(colors, k) {
+  const cs=[colors[Math.floor(Math.random()*colors.length)].slice()];
+  while(cs.length<k){
+    const ds=colors.map(c=>Math.min(...cs.map(ct=>dist2(c,ct))));
+    const tot=ds.reduce((a,b)=>a+b,0);
+    let r=Math.random()*tot;
+    for(let i=0;i<colors.length;i++){r-=ds[i];if(r<=0){cs.push(colors[i].slice());break;}}
+  }
+  for(let it=0;it<CONFIG.kmeansIterations;it++){
+    const cl=Array.from({length:k},()=>[]);
+    for(const c of colors){let b=0,bd=Infinity;for(let i=0;i<k;i++){const d=dist2(c,cs[i]);if(d<bd){bd=d;b=i;}}cl[b].push(c);}
+    let moved=false;
+    for(let i=0;i<k;i++){
+      if(!cl[i].length) continue;
+      const n=cl[i].length, nc=cs[i].map((_,j)=>cl[i].reduce((s,c)=>s+c[j],0)/n);
+      if(dist2(nc,cs[i])>0.01) moved=true;
+      cs[i]=nc;
+    }
+    if(!moved) break;
+  }
+  return cs;
+}
+
+function sampleLab(data, totalPx, count) {
+  const step=Math.max(1,Math.floor(totalPx/count)), out=[];
+  for(let i=0;i<totalPx;i+=step) out.push(rgbToLab([data[i*4],data[i*4+1],data[i*4+2]]));
+  return out;
+}
+
+function snapToPalette(data, centroids, palette) {
+  for(let i=0;i<data.length;i+=4){
+    const lab=rgbToLab([data[i],data[i+1],data[i+2]]);
+    let best=0,bd=Infinity;
+    for(let j=0;j<centroids.length;j++){const d=dist2(lab,centroids[j]);if(d<bd){bd=d;best=j;}}
+    [data[i],data[i+1],data[i+2]]=palette[best];
+  }
+}
+
+// ─── COLOR MODES ─────────────────────────────────────────────────────────────
+const NEON = [[0,0,0],[20,0,80],[0,20,180],[0,180,200],[0,220,80],[220,220,0],[255,80,0],[255,255,255]];
+
+const MODES = [
+  {
+    id:'passthrough', label:'PASSTHROUGH', desc:'raw pixels · no processing',
+    buildCache:null, applyLive(data){}, applyCapture(data){},
+  },
+  {
+    id:'posterize', label:'POSTERIZE', desc:'LAB k-means · perceptually uniform palette',
+    buildCache(data,totalPx){
+      const centroids=kMeans(sampleLab(data,totalPx,CONFIG.kmeansSamples),CONFIG.paletteColors);
+      return{centroids,palette:centroids.map(labToRgb)};
+    },
+    applyLive(data,cache){ if(cache) snapToPalette(data,cache.centroids,cache.palette); },
+    applyCapture(data,totalPx){
+      const c=kMeans(sampleLab(data,totalPx,CONFIG.kmeansSamples),CONFIG.paletteColors);
+      snapToPalette(data,c,c.map(labToRgb));
+    },
+  },
+  {
+    id:'psychedelic', label:'PSYCHEDELIC', desc:'luminance → neon bands · Ultra Seven',
+    buildCache:null,
+    applyLive(data){
+      for(let i=0;i<data.length;i+=4){
+        const lum=0.299*data[i]+0.587*data[i+1]+0.114*data[i+2];
+        [data[i],data[i+1],data[i+2]]=NEON[Math.min(7,Math.floor(lum/256*8))];
+      }
+    },
+    applyCapture(data){ this.applyLive(data); },
+  },
+  {
+    id:'duotone', label:'DUOTONE', desc:'luminance interpolated between two colors',
+    buildCache(data,totalPx){
+      const [c0,c1]=kMeans(sampleLab(data,totalPx,1000),2);
+      return{rgb0:labToRgb(c0),rgb1:labToRgb(c1)};
+    },
+    applyLive(data,cache){
+      if(!cache) return;
+      const{rgb0,rgb1}=cache;
+      for(let i=0;i<data.length;i+=4){
+        const t=(0.299*data[i]+0.587*data[i+1]+0.114*data[i+2])/255;
+        data[i]  =Math.round(rgb0[0]*(1-t)+rgb1[0]*t);
+        data[i+1]=Math.round(rgb0[1]*(1-t)+rgb1[1]*t);
+        data[i+2]=Math.round(rgb0[2]*(1-t)+rgb1[2]*t);
+      }
+    },
+    applyCapture(data,totalPx){
+      const [c0,c1]=kMeans(sampleLab(data,totalPx,1000),2);
+      const rgb0=labToRgb(c0),rgb1=labToRgb(c1);
+      for(let i=0;i<data.length;i+=4){
+        const t=(0.299*data[i]+0.587*data[i+1]+0.114*data[i+2])/255;
+        data[i]  =Math.round(rgb0[0]*(1-t)+rgb1[0]*t);
+        data[i+1]=Math.round(rgb0[1]*(1-t)+rgb1[1]*t);
+        data[i+2]=Math.round(rgb0[2]*(1-t)+rgb1[2]*t);
+      }
+    },
+  },
+  {
+    id:'huerotate', label:'HUE ROTATE', desc:`hue +${CONFIG.hueRotateAngle}° · saturation boosted`,
+    buildCache:null,
+    applyLive(data){
+      for(let i=0;i<data.length;i+=4){
+        let [h,s,l]=rgbToHsl(data[i],data[i+1],data[i+2]);
+        h=(h+CONFIG.hueRotateAngle)%360;
+        s=Math.min(1,s*CONFIG.hueRotateSatBoost);
+        [data[i],data[i+1],data[i+2]]=hslToRgb(h,s,l);
+      }
+    },
+    applyCapture(data){ this.applyLive(data); },
+  },
+];
+
+// ─── MODE UI ─────────────────────────────────────────────────────────────────
+let modeIndex = CONFIG.defaultModeIndex;
+let modeCache = null;
+let modeLabelTimer = null;
+
+MODES.forEach((_,i)=>{
+  const d=document.createElement('div');
+  d.className='mdot'+(i===modeIndex?' active':'');
+  elModeDots.appendChild(d);
+});
+
+function updateDots() {
+  elModeDots.querySelectorAll('.mdot').forEach((d,i)=>d.classList.toggle('active',i===modeIndex));
+}
+
+function showModeOverlay() {
+  const m=MODES[modeIndex];
+  elModeLabel.textContent=m.label;
+  elModeDesc.textContent=m.desc;
+  elModeOver.classList.add('visible');
+  updateDots();
+  clearTimeout(modeLabelTimer);
+  modeLabelTimer=setTimeout(()=>elModeOver.classList.remove('visible'),CONFIG.modeLabelMs);
+}
+
+function cycleMode(dir) {
+  modeIndex=(modeIndex+dir+MODES.length)%MODES.length;
+  modeCache=null;
+  showModeOverlay();
+}
+
+// ─── CAMERA ──────────────────────────────────────────────────────────────────
+const videoEl = document.createElement('video');
+videoEl.playsInline = true;
+videoEl.muted = true;
+
+let facingMode = 'environment';
+let stream = null;
+
+async function startCamera() {
+  if (stream) { stream.getTracks().forEach(t=>t.stop()); stream=null; }
+  stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode, width:{ideal:1920}, height:{ideal:1920} },
+    audio: false,
+  });
+  videoEl.srcObject = stream;
+  await videoEl.play();
+}
+
+// ─── FALLBACK PATTERN ────────────────────────────────────────────────────────
+let staticFallback = null;
+
+function makeFallback() {
+  const w=offscreen.width, h=offscreen.height;
+  const fc=document.createElement('canvas');
+  fc.width=w; fc.height=h;
+  const id=fc.getContext('2d').createImageData(w,h);
+  const cx=w/2, cy=h/2;
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      const dx=x-cx, dy=y-cy;
+      const r=Math.sqrt(dx*dx+dy*dy);
+      const hue=((Math.atan2(dy,dx)/(Math.PI*2)+0.5)*360 + r*0.6) % 360;
+      const [rr,gg,bb]=hslToRgb(hue, (65+Math.sin(r*0.06)*20)/100, (38+Math.sin(r*0.09)*12)/100);
+      const i=(y*w+x)*4;
+      id.data[i]=rr; id.data[i+1]=gg; id.data[i+2]=bb; id.data[i+3]=255;
+    }
+  }
+  fc.getContext('2d').putImageData(id,0,0);
+  return fc;
+}
+
+// ─── OFFSCREEN CANVAS ────────────────────────────────────────────────────────
+const offscreen = document.createElement('canvas');
+const offCtx    = offscreen.getContext('2d');
+const ctx2d     = canvas2d.getContext('2d');
+let frameCount  = 0;
+
+function resizeCanvases() {
+  const dpr=devicePixelRatio||1;
+  canvas2d.width  = Math.round(window.innerWidth  * dpr);
+  canvas2d.height = Math.round(window.innerHeight * dpr);
+  canvasGL.width  = canvas2d.width;
+  canvasGL.height = canvas2d.height;
+  if(gl) gl.viewport(0,0,canvasGL.width,canvasGL.height);
+
+  // 512px on the long side; short side tracks viewport aspect (preserves retro downsample)
+  const aspect = window.innerWidth / window.innerHeight;
+  if(aspect >= 1){
+    offscreen.width  = CONFIG.previewSize;
+    offscreen.height = Math.max(1, Math.round(CONFIG.previewSize / aspect));
+  } else {
+    offscreen.width  = Math.max(1, Math.round(CONFIG.previewSize * aspect));
+    offscreen.height = CONFIG.previewSize;
+  }
+
+  if(staticFallback) staticFallback = makeFallback();
+}
+
+// ─── WORD WRAP ────────────────────────────────────────────────────────────────
+function wrapText(ctx, text, maxWidth) {
+  const words=text.split(' ');
+  const lines=[];
+  let cur='';
+  for(const w of words){
+    const t=cur?cur+' '+w:w;
+    if(ctx.measureText(t).width<=maxWidth){ cur=t; }
+    else{ if(cur) lines.push(cur); cur=w; }
+  }
+  if(cur) lines.push(cur);
+  return lines.length?lines:[text];
+}
+
+// ─── AUTO FONT SIZE — 168px CSS default, shrinks so longest word fits 85% width ──
+function autoTitleSize(ctx, canvasW, words) {
+  const maxW  = canvasW * 0.85;
+  const scale = canvasW / window.innerWidth;
+  let sz      = Math.max(8, Math.round(IMPACT.defaultPx * scale));
+
+  ctx.font          = `${IMPACT.weight} ${sz}px ${IMPACT.font}`;
+  ctx.letterSpacing = (IMPACT.tracking * sz) + 'px';
+
+  for(const word of words){
+    const w = ctx.measureText(word).width;
+    if(w > maxW){
+      sz = Math.max(8, Math.floor(sz * maxW / w));
+      ctx.font          = `${IMPACT.weight} ${sz}px ${IMPACT.font}`;
+      ctx.letterSpacing = (IMPACT.tracking * sz) + 'px';
+    }
+  }
+  return sz;
+}
+
+// ─── TITLE COMPOSITING ───────────────────────────────────────────────────────
+function compositeTitle(ctx, w, h) {
+  const rawText = titleState.text.trim();
+  if(!rawText) return;
+
+  const text  = IMPACT.upper ? rawText.toUpperCase() : rawText;
+  const words = text.split(' ');
+  const sz    = autoTitleSize(ctx, w, words);
+
+  ctx.font          = `${IMPACT.weight} ${sz}px ${IMPACT.font}`;
+  ctx.letterSpacing = (IMPACT.tracking * sz) + 'px';
+  ctx.fillStyle     = `rgba(255,255,255,${IMPACT.alpha})`;
+  ctx.textBaseline  = 'alphabetic';
+
+  const lines  = wrapText(ctx, text, w * 0.85);
+  const lineH  = sz * IMPACT.lineHeight;
+  const totalH = sz + (lines.length-1) * lineH;
+  let curY     = (h - totalH) / 2 + sz;
+
+  ctx.save();
+  for(const line of lines){
+    ctx.fillText(line, (w - ctx.measureText(line).width) / 2, curY);
+    curY += lineH;
+  }
+  ctx.restore();
+}
+
+// ─── CROP HELPER — crops source to offscreen aspect, draws to offscreen ───────
+function cropToOffscreen(source) {
+  const sw = source.videoWidth  ?? source.width;
+  const sh = source.videoHeight ?? source.height;
+  const dw = offscreen.width, dh = offscreen.height;
+  const sa = sw/sh, da = dw/dh;
+  let sx,sy,cw,ch;
+  if(sa>da){ ch=sh; cw=Math.round(sh*da); sx=Math.round((sw-cw)/2); sy=0; }
+  else     { cw=sw; ch=Math.round(sw/da); sx=0; sy=Math.round((sh-ch)/2); }
+  offCtx.drawImage(source, sx, sy, cw, ch, 0, 0, dw, dh);
+}
+
+// ─── PREVIEW FRAME ───────────────────────────────────────────────────────────
+function drawPreviewFrame() {
+  const source = videoEl.videoWidth ? videoEl : staticFallback;
+  if(!source) return;
+
+  cropToOffscreen(source);
+
+  const px      = offscreen.width * offscreen.height;
+  const imgData = offCtx.getImageData(0, 0, offscreen.width, offscreen.height);
+  const m       = MODES[modeIndex];
+
+  if(m.buildCache && (!modeCache || frameCount%CONFIG.paletteRefreshFrames===0)){
+    modeCache = m.buildCache(imgData.data, px);
+  }
+  m.applyLive(imgData.data, modeCache);
+  offCtx.putImageData(imgData, 0, 0);
+
+  if(fontsReady) compositeTitle(offCtx, offscreen.width, offscreen.height);
+
+  const dw=canvas2d.width, dh=canvas2d.height;
+  canvas2d.style.transform = (videoEl.videoWidth && facingMode==='user') ? 'scaleX(-1)' : '';
+  ctx2d.drawImage(offscreen, 0, 0, dw, dh);
+  frameCount++;
+}
+
+// ─── CAPTURE ─────────────────────────────────────────────────────────────────
+async function doCapture() {
+  const source = videoEl.videoWidth ? videoEl : staticFallback;
+  if(!source) return;
+
+  const sw = source.videoWidth  ?? source.width;
+  const sh = source.videoHeight ?? source.height;
+  const va = window.innerWidth / window.innerHeight;
+  const sa = sw/sh;
+
+  let sx,sy,cw,ch;
+  if(sa>va){ ch=sh; cw=Math.round(sh*va); sx=Math.round((sw-cw)/2); sy=0; }
+  else     { cw=sw; ch=Math.round(sw/va); sx=0; sy=Math.round((sh-ch)/2); }
+
+  const sc   = Math.min(1, CONFIG.captureSize / Math.max(cw,ch));
+  const capW = Math.round(cw*sc), capH = Math.round(ch*sc);
+
+  const cap    = document.createElement('canvas');
+  cap.width=capW; cap.height=capH;
+  const capCtx = cap.getContext('2d');
+  capCtx.drawImage(source, sx, sy, cw, ch, 0, 0, capW, capH);
+
+  const imgData = capCtx.getImageData(0,0,capW,capH);
+  MODES[modeIndex].applyCapture(imgData.data, capW*capH);
+  capCtx.putImageData(imgData, 0, 0);
+
+  await document.fonts.ready;
+  compositeTitle(capCtx, capW, capH);
+
+  elFlash.classList.add('on');
+  await new Promise(r=>setTimeout(r,80));
+  elFlash.classList.remove('on');
+
+  uploadTexture(cap);
+  transitionTo(STATE.INTERACT);
+}
+
+// ─── WEBGL ───────────────────────────────────────────────────────────────────
+let gl, glProgram, glTexture;
+let uCount, uAspect;
+const uCenters=[], uStrengths=[], uSigmas=[];
+
+function initGL() {
+  gl = canvasGL.getContext('webgl2') || canvasGL.getContext('webgl');
+  if(!gl){ alert('WebGL not supported'); return; }
+
+  const isGL2 = typeof WebGL2RenderingContext!=='undefined' && gl instanceof WebGL2RenderingContext;
+
+  const VS = isGL2 ? `#version 300 es
+in vec2 a_pos; out vec2 v_uv;
+void main(){
+  v_uv=vec2(a_pos.x*0.5+0.5, 0.5-a_pos.y*0.5);
+  gl_Position=vec4(a_pos,0.0,1.0);
+}` : `attribute vec2 a_pos; varying vec2 v_uv;
+void main(){
+  v_uv=vec2(a_pos.x*0.5+0.5, 0.5-a_pos.y*0.5);
+  gl_Position=vec4(a_pos,0.0,1.0);
+}`;
+
+  const body=`
+  vec2 uv=v_uv;
+  for(int i=0;i<8;i++){
+    if(i>=u_count) break;
+    vec2  d=uv-u_centers[i];
+    d.x   *=u_aspect;
+    float r=length(d);
+    d.x   /=u_aspect;
+    float angle=atan(d.y,d.x);
+    float twist=u_strengths[i]*exp(-r*r/u_sigmas[i]);
+    angle+=twist;
+    uv=u_centers[i]+r*vec2(cos(angle)/u_aspect,sin(angle));
+  }
+  uv=clamp(uv,0.0,1.0);`;
+
+  const FS = isGL2 ? `#version 300 es
+precision mediump float;
+uniform sampler2D u_tex; uniform int u_count;
+uniform vec2 u_centers[8]; uniform float u_strengths[8];
+uniform float u_sigmas[8];  uniform float u_aspect;
+in vec2 v_uv; out vec4 fc;
+void main(){ ${body} fc=texture(u_tex,uv); }
+` : `precision mediump float;
+uniform sampler2D u_tex; uniform int u_count;
+uniform vec2 u_centers[8]; uniform float u_strengths[8];
+uniform float u_sigmas[8];  uniform float u_aspect;
+varying vec2 v_uv;
+void main(){ ${body} gl_FragColor=texture2D(u_tex,uv); }`;
+
+  function compile(src,type){
+    const sh=gl.createShader(type);
+    gl.shaderSource(sh,src); gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))
+      console.error('Shader:',gl.getShaderInfoLog(sh));
+    return sh;
+  }
+
+  glProgram=gl.createProgram();
+  gl.attachShader(glProgram,compile(VS,gl.VERTEX_SHADER));
+  gl.attachShader(glProgram,compile(FS,gl.FRAGMENT_SHADER));
+  gl.linkProgram(glProgram);
+  if(!gl.getProgramParameter(glProgram,gl.LINK_STATUS))
+    console.error('Link:',gl.getProgramInfoLog(glProgram));
+  gl.useProgram(glProgram);
+
+  const buf=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const aPos=gl.getAttribLocation(glProgram,'a_pos');
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos,2,gl.FLOAT,false,0,0);
+
+  uCount  = gl.getUniformLocation(glProgram,'u_count');
+  uAspect = gl.getUniformLocation(glProgram,'u_aspect');
+  for(let i=0;i<CONFIG.maxVortices;i++){
+    uCenters.push(gl.getUniformLocation(glProgram,  `u_centers[${i}]`));
+    uStrengths.push(gl.getUniformLocation(glProgram,`u_strengths[${i}]`));
+    uSigmas.push(gl.getUniformLocation(glProgram,   `u_sigmas[${i}]`));
+  }
+  gl.uniform1i(gl.getUniformLocation(glProgram,'u_tex'),0);
+}
+
+function uploadTexture(src) {
+  if(glTexture) gl.deleteTexture(glTexture);
+  glTexture=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,glTexture);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+}
+
+// ─── VORTEX ──────────────────────────────────────────────────────────────────
+let vortices=[];
+let vorticesEmptiedAt=null;
+let retakeArmed=false;
+
+function buildingCount(){ return vortices.filter(v=>v.phase==='BUILDING').length; }
+
+function makeVortex(id,u,v){
+  return{id,center:[u,v],strength:0,direction:1,phase:'BUILDING',
+         dragPx:0,dirLocked:false,dirAccumX:0,dirAccumY:0,prevX:0,prevY:0};
+}
+
+function sigmaFor(vortex){
+  const t=Math.abs(vortex.strength)/CONFIG.vortexMaxStrength;
+  const uncapped=CONFIG.vortexSigmaMin+t*(CONFIG.vortexSigmaMax-CONFIG.vortexSigmaMin);
+  const aspect=canvasGL.width/canvasGL.height;
+  let minDist=Infinity;
+  for(const other of vortices){
+    if(other===vortex) continue;
+    const dx=(vortex.center[0]-other.center[0])*aspect;
+    const dy= vortex.center[1]-other.center[1];
+    minDist=Math.min(minDist,Math.sqrt(dx*dx+dy*dy));
+  }
+  return Math.min(uncapped, minDist===Infinity?uncapped:minDist*0.4);
+}
+
+function decayStrength(s){
+  const t=Math.abs(s)/CONFIG.vortexMaxStrength;
+  return s*(CONFIG.vortexDecayFast+(1-t)*(CONFIG.vortexDecaySlow-CONFIG.vortexDecayFast));
+}
+
+function startVortex(id,cx,cy){
+  if(vortices.find(v=>v.id===id)) return;
+  if(buildingCount()>=CONFIG.maxVortices) return;
+  const vx=makeVortex(id, cx/window.innerWidth, cy/window.innerHeight);
+  vx.prevX=cx; vx.prevY=cy;
+  vortices.push(vx);
+  vorticesEmptiedAt=null;
+  retakeArmed=false;
+}
+
+function moveVortex(id,cx,cy){
+  const v=vortices.find(x=>x.id===id);
+  if(!v||v.phase!=='BUILDING') return;
+  const dx=cx-v.prevX, dy=cy-v.prevY;
+  v.prevX=cx; v.prevY=cy;
+  v.dragPx+=Math.sqrt(dx*dx+dy*dy);
+  v.strength=Math.min(v.dragPx/CONFIG.vortexDragToMax*CONFIG.vortexMaxStrength,CONFIG.vortexMaxStrength);
+  if(!v.dirLocked){
+    v.dirAccumX+=dx; v.dirAccumY+=dy;
+    if(Math.sqrt(v.dirAccumX**2+v.dirAccumY**2)>CONFIG.directionLockPx){
+      v.direction=Math.abs(v.dirAccumX)>=Math.abs(v.dirAccumY)
+        ?Math.sign(v.dirAccumX):-Math.sign(v.dirAccumY);
+      v.dirLocked=true;
+    }
+  }
+}
+
+function endVortex(id){
+  const v=vortices.find(x=>x.id===id);
+  if(v) v.phase='UNWINDING';
+}
+
+canvasGL.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  if(appState!==STATE.INTERACT&&appState!==STATE.RETAKE) return;
+  if(appState===STATE.RETAKE){
+    // tap canvas dismisses retake bar, continues interaction
+    appState=STATE.INTERACT;
+    retakeBar.classList.remove('visible');
+    retakeArmed=false;
+  }
+  for(const t of e.changedTouches) startVortex(t.identifier,t.clientX,t.clientY);
+},{passive:false});
+
+canvasGL.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  for(const t of e.changedTouches) moveVortex(t.identifier,t.clientX,t.clientY);
+},{passive:false});
+
+canvasGL.addEventListener('touchend',e=>{
+  e.preventDefault();
+  for(const t of e.changedTouches) endVortex(t.identifier);
+},{passive:false});
+
+canvasGL.addEventListener('touchcancel',e=>{
+  e.preventDefault();
+  for(const t of e.changedTouches) endVortex(t.identifier);
+},{passive:false});
+
+// ─── SWIPE (mode cycling in PREVIEW) ─────────────────────────────────────────
+let swipeStartX=null;
+
+canvas2d.addEventListener('touchstart',e=>{
+  if(appState!==STATE.PREVIEW) return;
+  swipeStartX=e.touches.length===1?e.changedTouches[0].clientX:null;
+},{passive:true});
+
+canvas2d.addEventListener('touchend',e=>{
+  if(appState!==STATE.PREVIEW||swipeStartX===null) return;
+  const dx=e.changedTouches[0].clientX-swipeStartX;
+  if(Math.abs(dx)>40) cycleMode(dx<0?1:-1);
+  swipeStartX=null;
+},{passive:true});
+
+// ─── RENDER LOOP ─────────────────────────────────────────────────────────────
+function renderGL(){
+  for(let i=vortices.length-1;i>=0;i--){
+    if(vortices[i].phase==='UNWINDING'){
+      vortices[i].strength=decayStrength(vortices[i].strength);
+      if(Math.abs(vortices[i].strength)<0.001) vortices.splice(i,1);
+    }
+  }
+
+  if(vortices.length===0&&!retakeArmed){
+    if(!vorticesEmptiedAt) vorticesEmptiedAt=Date.now();
+    else if(Date.now()-vorticesEmptiedAt>CONFIG.retakeDelay){
+      retakeArmed=true;
+      retakeBar.classList.add('visible');
+      appState=STATE.RETAKE;
+    }
+  }
+
+  const count=Math.min(vortices.length,CONFIG.maxVortices);
+  gl.uniform1i(uCount,count);
+  gl.uniform1f(uAspect,canvasGL.width/canvasGL.height);
+
+  for(let i=0;i<CONFIG.maxVortices;i++){
+    if(i<count){
+      gl.uniform2f(uCenters[i],   vortices[i].center[0], vortices[i].center[1]);
+      gl.uniform1f(uStrengths[i], vortices[i].strength*vortices[i].direction);
+      gl.uniform1f(uSigmas[i],    sigmaFor(vortices[i]));
+    } else {
+      gl.uniform2f(uCenters[i],   0.5,0.5);
+      gl.uniform1f(uStrengths[i], 0.0);
+      gl.uniform1f(uSigmas[i],    CONFIG.vortexSigmaMin);
+    }
+  }
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+}
+
+function loop(){
+  requestAnimationFrame(loop);
+  if(appState===STATE.PREVIEW){
+    drawPreviewFrame();
+  } else if(appState===STATE.INTERACT||appState===STATE.RETAKE){
+    renderGL();
+  }
+}
+
+// ─── TRANSITIONS ─────────────────────────────────────────────────────────────
+function transitionTo(next){
+  appState=next;
+  elTitle.style.display   = next===STATE.TITLE   ? '':'none';
+  canvas2d.style.display  = next===STATE.PREVIEW ? '':'none';
+  uiPreview.style.display = next===STATE.PREVIEW ? '':'none';
+  // mode dots: hidden on PREVIEW entry (editor opens); shown when editor collapses
+  elModeDots.classList.remove('visible');
+  canvasGL.style.display  = (next===STATE.INTERACT||next===STATE.RETAKE) ? '':'none';
+  retakeBar.classList.remove('visible');
+
+  elEditor.style.display = next===STATE.PREVIEW ? 'block':'none';
+  if(next===STATE.PREVIEW){
+    editorOpen=false;
+    elEditor.classList.add('collapsed');
+    btnCapture.classList.remove('hidden-btn');
+    elModeDots.classList.add('visible');
+    canvas2d.style.transform='';
+    modeCache=null; frameCount=0;
+    showModeOverlay();
+  }
+  if(next===STATE.INTERACT){
+    vortices=[]; vorticesEmptiedAt=null; retakeArmed=false;
+  }
+}
+
+// ─── BUTTONS ─────────────────────────────────────────────────────────────────
+elTitle.addEventListener('click', async () => {
+  if(appState!==STATE.TITLE) return;
+  try{
+    await startCamera();
+    staticFallback=null;
+  } catch(e){
+    staticFallback=makeFallback();
+  }
+  transitionTo(STATE.PREVIEW);
+});
+
+btnFlip.addEventListener('click', async () => {
+  facingMode = facingMode==='environment'?'user':'environment';
+  modeCache=null;
+  await startCamera();
+});
+
+btnCapture.addEventListener('click', ()=>doCapture());
+
+retakeBar.addEventListener('click', async () => {
+  retakeBar.classList.remove('visible');
+  vortices=[];
+  if(!stream){
+    try{ await startCamera(); staticFallback=null; }
+    catch(e){ /* camera still denied — keep fallback */ }
+  }
+  transitionTo(STATE.PREVIEW);
+});
+
+// ─── BOOT ────────────────────────────────────────────────────────────────────
+resizeCanvases();
+window.addEventListener('resize', resizeCanvases);
+initGL();
+transitionTo(STATE.TITLE);
+loop();
+</script>
+</body>
+</html>
